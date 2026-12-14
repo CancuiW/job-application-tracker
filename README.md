@@ -15,6 +15,11 @@ A responsive web application built with React, TypeScript, and Vite to help user
 - **Data Persistence:** Save application data in browser LocalStorage so records remain available after refreshing the page.
 - **Responsive Design:** Adapt the layout for desktop, tablet, and mobile screens.
 
+## Screenshots
+
+### Job Application Tracker – Full Page
+
+![Job Application Tracker](./screenshots/job-tracker-full.png)
 ## Tech Stack
 
 - React
