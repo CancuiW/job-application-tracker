@@ -3,7 +3,13 @@
 import './App.css'
 import { useState,useEffect, type SubmitEvent } from 'react'
 //type SubmitEvent ---它是 React 提供的一个 TypeScript 类型，用来描述表单提交事件。
-import { searchApplications } from './utils'
+import { searchApplications,
+         filterApplicationsByStatus,
+         sortApplications,
+         getApplicationStats,
+         type ApplicationStatus,
+         type SortOrder
+       } from './utils'
 
 type StatCardProps={
   title:string
@@ -60,28 +66,20 @@ function App() {
   const [editingId, setEditingId] = useState<number | null>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterStatus, setFilterStatus] = useState('All')
+  const [filterStatus, setFilterStatus] = useState<ApplicationStatus>('All')
   
-  const [sortOrder, setSortOrder] = useState<'Newest' | 'Oldest'>('Newest')
+  const [sortOrder, setSortOrder] = useState<SortOrder>('Newest')
   const [companyError, setCompanyError] = useState('')
   const [positionError, setPositionError] = useState('')
 
 
-  const totalApplications=applications.length
-  const appliedCount = applications.filter(
-    app => app.status === 'Applied'
-  ).length
-
-  const interviewCount = applications.filter(
-    app => app.status === 'Interview'
-  ).length
-
-  const offerCount = applications.filter(
-    app => app.status === 'Offer'
-  ).length
-  const rejectedCount = applications.filter(
-    app => app.status === 'Rejected'
-  ).length
+  const {
+    totalApplications,
+    appliedCount,
+    interviewCount,
+    offerCount,
+    rejectedCount
+  } = getApplicationStats(applications)
 
   //。 SubmitEvent<HTMLFormElement>---表明这个提交事件来自一个 HTML form 元素。
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>)=>{
@@ -152,19 +150,11 @@ function App() {
 
 // 两个变量matchesSearch 和 matchesStatus的引入是分别管理两个条件所设置的，
 // 一个是查看搜索的公司名字，一个是查找公司的申请状态 
-  const filteredApplications = searchApplications(applications,searchTerm.trim())
-    .filter(app => {
-      const matchesStatus =
-                          filterStatus === "All" || app.status === filterStatus
-
-      return matchesStatus
-    })
-    .sort((a,b)=>{
-      return sortOrder==="Newest"
-            ?b.id-a.id
-            :a.id-b.id
-    })
-  
+  const filteredApplications = sortApplications(
+    filterApplicationsByStatus(
+              searchApplications(applications, searchTerm.trim()),
+              filterStatus
+     ),sortOrder)
 
 
     useEffect(()=>{
@@ -209,8 +199,14 @@ function App() {
             </input>
 
             {/* value={filterStatus}：下拉框当前选择的值由 React State 控制。 */}
+            {/* 
+              as ApplicationStatus 叫做 Type Assertion（类型断言）。
+             它是在告诉 TypeScript：我确定这里的值符合 ApplicationStatus 类型。
+             注意：类型断言不会在运行时验证实际值，所以要确保你的 <option> 选项只包含允许的状态。
+            
+            */}
             <select value={filterStatus} 
-                   onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => setFilterStatus(e.target.value as ApplicationStatus)}
                    className="filter-select"
             >
               <option value="All">All Statuses</option>
