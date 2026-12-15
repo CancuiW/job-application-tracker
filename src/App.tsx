@@ -3,7 +3,7 @@
 import './App.css'
 import { useState,useEffect, type SubmitEvent } from 'react'
 //type SubmitEvent ---它是 React 提供的一个 TypeScript 类型，用来描述表单提交事件。
-
+import { searchApplications } from './utils'
 
 type StatCardProps={
   title:string
@@ -152,16 +152,12 @@ function App() {
 
 // 两个变量matchesSearch 和 matchesStatus的引入是分别管理两个条件所设置的，
 // 一个是查看搜索的公司名字，一个是查找公司的申请状态 
-  const filteredApplications = applications
+  const filteredApplications = searchApplications(applications,searchTerm.trim())
     .filter(app => {
-      const matchesSearch = app.company
-                               .toLowerCase()
-                               .includes(searchTerm.trim().toLowerCase())
-
       const matchesStatus =
                           filterStatus === "All" || app.status === filterStatus
 
-      return matchesSearch && matchesStatus
+      return matchesStatus
     })
     .sort((a,b)=>{
       return sortOrder==="Newest"
