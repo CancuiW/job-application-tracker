@@ -57,6 +57,8 @@ import userEvent from '@testing-library/user-event'
 // 1. cleanup() 清理 React 渲染的 DOM。
 // 2. localStorage.clear() 清除测试留下的本地数据。
 //vi.restoreAllMocks(). 它会在每个测试结束后恢复 Spy 和 Mock，避免一个测试影响另一个测试。
+//  vi.unstubAllGlobals()结合 line 5553-555中的vi.stubGlobal('fetch', mockFetch)，
+//。  它会恢复被 vi.stubGlobal() 替换的全局变量。例如，把 fetch 恢复成原来的实现。
 afterEach(()=>{
     cleanup()
     localStorage.clear()
@@ -489,8 +491,16 @@ it('saves applications to localStorage', async () => {
     // ]
     //setItemSpy.mock.calls[0][1]----保存的 JSON 字符串
     console.log('所有调用记录：', setItemSpy.mock.calls)
-   
-    const savedData = setItemSpy.mock.calls[1][1]
+
+    const savedCall = setItemSpy.mock.calls.find(
+        item => item[1].includes('Google')
+    )
+    expect(savedCall).toBeDefined()
+    if (!savedCall) {
+        throw new Error('Google was not saved to localStorage')
+    }
+
+    const savedData = savedCall[1]
 
     const applications = JSON.parse(savedData)
 
