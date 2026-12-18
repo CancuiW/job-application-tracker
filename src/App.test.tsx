@@ -1,6 +1,54 @@
-import { afterEach,describe, it, expect } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach,describe, it, expect,vi } from 'vitest'
+import { cleanup, render, screen,waitForElementToBeRemoved } from '@testing-library/react'
 import App from './App'
+import { useEffect, useState } from 'react'
+
+
+//这个组件模拟了一个简单的 API 数据加载过程。
+function ApiDemo() {
+    const [applications, setApplications] = useState<
+        { company: string }[]
+    >([])
+
+    const [loading, setLoading] = useState(true)
+    const [error,setError]=useState('')
+
+    useEffect(() => {
+        const loadApplications = async () => {
+            try{
+                const response = await fetch('/api/applications')
+                const data = await response.json()
+
+                setApplications(data)
+                
+            }catch{
+                setError('Failed to load applications.')
+            }finally{
+                setLoading(false)
+            }
+            
+        }
+
+        loadApplications()
+    }, [])
+
+    if (loading) {
+        return <p>Loading...</p>
+    }
+    // 请求失败
+    if (error) {
+        return <p>{error}</p>
+    }
+     //请求成功，显示数据
+    return (
+        <div>
+            {applications.map((app, index) => (
+                <p key={index}>{app.company}</p>
+            ))}
+        </div>
+    )
+}
+
 
 //User Interaction Testing（用户交互测试）
 import userEvent from '@testing-library/user-event'
@@ -8,9 +56,12 @@ import userEvent from '@testing-library/user-event'
 //这样每个测试结束后，都会清理之前渲染的 React 组件。
 // 1. cleanup() 清理 React 渲染的 DOM。
 // 2. localStorage.clear() 清除测试留下的本地数据。
+//vi.restoreAllMocks(). 它会在每个测试结束后恢复 Spy 和 Mock，避免一个测试影响另一个测试。
 afterEach(()=>{
     cleanup()
     localStorage.clear()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
 })
 
 
@@ -40,6 +91,7 @@ describe('App component', () => {
         
     
     })
+    //delete an application
 
     it('deletes an application', async ()=>{
         const user=userEvent.setup()
@@ -398,3 +450,149 @@ describe('App component', () => {
 })
 
 
+//使用 vi.spyOn() 检查用户添加一条 Job Application 后，
+// 程序是否真的调用了 localStorage.setItem() 保存数据。
+
+it('saves applications to localStorage', async () => {
+    const user = userEvent.setup()
+
+    //- 监控浏览器原本的 setItem() 方法。
+    //- 记录它有没有被调用，以及调用时传入了什么参数。
+    //- 默认情况下，原来的 setItem() 仍然正常执行。
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+    
+
+    render(<App />)
+
+    await user.type(screen.getByLabelText('Company'), 'Google')
+    await user.type(screen.getByLabelText('Position'), 'Frontend Developer')
+
+    await user.click(
+        screen.getByRole('button', { name: 'Add Application' })
+    )
+
+    //它检查两件事：
+    //1. 保存数据时使用的 key 是不是 applications。
+    //2. 保存的数据字符串中是否包含 Google。
+    expect(setItemSpy).toHaveBeenCalledWith(
+        'applications',
+        expect.stringContaining('"company":"Google"')
+    )
+    
+
+    //setItemSpy.mock.calls 可以导出所有的参数
+    //[
+    //   [
+    //       'applications',
+    //     '[{"id":123,"company":"Google","position":"Frontend Developer","status":"Applied"}]'
+    //   ]
+    // ]
+    //setItemSpy.mock.calls[0][1]----保存的 JSON 字符串
+    console.log('所有调用记录：', setItemSpy.mock.calls)
+   
+    const savedData = setItemSpy.mock.calls[1][1]
+
+    const applications = JSON.parse(savedData)
+
+    expect(applications[0].company).toBe('Google')
+    expect(applications[0].position).toBe('Frontend Developer')
+})
+
+
+
+//验证的是 mockFetch() 能否返回 Promise，以及 response.json() 能否返回数据。
+it('tests an asynchronous API response', async () => {
+    const mockFetch = vi.fn()
+
+    mockFetch.mockResolvedValue({
+        json: vi.fn().mockResolvedValue([
+            {
+                id: 1,
+                company: 'Google',
+                position: 'Frontend Developer',
+                status: 'Applied'
+            }
+        ])
+    })
+
+    const response = await mockFetch()
+    const data = await response.json()
+
+    expect(data[0].company).toBe('Google')
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+})
+
+//使用 findByText() 等待 React 页面显示 API 返回的 Google 数据。
+// 我们希望测试下面这个过程：
+// 1. 组件加载时显示 Loading...。
+// 2. 组件调用 fetch()。
+// 3. API 返回 Google 数据。
+// 4. 页面显示 Google，Loading 消失。
+
+it('displays applications after API response', async () => {
+    const mockFetch = vi.fn()
+
+    mockFetch.mockResolvedValue({
+        json: vi.fn().mockResolvedValue([
+            {
+                id: 1,
+                company: 'Google',
+                position: 'Frontend Developer',
+                status: 'Applied'
+            }
+        ])
+    })
+    //vi.stubGlobal()：把全局 fetch 替换成 Mock。
+    vi.stubGlobal('fetch', mockFetch)
+
+    render(<ApiDemo />)
+
+    // 页面刚加载时，显示 Loading
+    expect(screen.getByText('Loading...')).toBeInTheDocument()
+
+    //screen.queryByText（）我们希望元素消失后，查询结果返回 null
+    //如果使用 getByText，元素不存在时会直接抛出错误。
+
+    //waitForElementToBeRemoved(() => ...)
+    // 它会反复检查这个元素是否还存在。
+    // - 还存在：继续等待。
+    // - 已经消失：等待结束。
+    // - 超时仍未消失：测试失败。
+    
+    await waitForElementToBeRemoved(() =>
+
+        screen.queryByText('Loading...')
+    )
+
+    // 等待 API 数据加载，并等待 Google 出现， 等待 React 更新 DOM
+    expect(await screen.findByText('Google')).toBeInTheDocument()
+
+    // 数据加载完成后，Loading 消失，检查 Loading 是否消失。
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+})
+
+//测试 API 请求失败
+it('displays an error when API request fails', async () => {
+    const mockFetch = vi.fn()
+    //它模拟的是：fetch() 返回一个失败的 Promise。
+    mockFetch.mockRejectedValue(new Error('Network Error'))
+
+    vi.stubGlobal('fetch', mockFetch)
+
+    render(<ApiDemo />)
+
+    // 刚开始显示 Loading
+    expect(screen.getByText('Loading...')).toBeInTheDocument()
+
+    // 等待错误信息出现
+    expect(
+        await screen.findByText('Failed to load applications.')
+    ).toBeInTheDocument()
+
+    // 确认 Loading 消失
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+})

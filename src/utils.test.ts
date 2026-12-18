@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect,vi } from 'vitest'
+
 import { searchApplications,
     filterApplicationsByStatus,
     sortApplications,
     getApplicationStats } from './utils'
+
+
 
 describe('basic test', () => {
     it('checks a simple calculation', () => {
@@ -149,3 +152,38 @@ describe('getApplicationStats', () => {
         })
     })
 })
+
+
+// Mocking a function
+it('should call the mock function',()=>{
+    //创建了一个模拟函数，还没有调用它。
+    const mockFn=vi.fn() 
+    //这一步才是真正调用函数。
+    mockFn()
+    //检查这个函数是否至少被调用过一次。
+    expect(mockFn).toHaveBeenCalled()
+})
+
+it('should be called twice', () => {
+    const mockFn = vi.fn()
+
+    mockFn()
+    mockFn()
+    //知道它被调用了多少次
+    expect(mockFn).toHaveBeenCalledTimes(2)
+})
+
+
+//mockReturnValue()   模拟一个函数，让它返回指定的值
+it('tests mock return value', () => {
+    const mockFn = vi.fn()
+  
+    mockFn.mockReturnValue(100)
+
+    const result = mockFn()
+
+    expect(result).toBe(100)
+})
+
+
+
